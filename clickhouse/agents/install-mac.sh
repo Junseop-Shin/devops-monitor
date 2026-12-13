@@ -20,9 +20,10 @@ if ! "$BIN" --version 2>/dev/null | grep -q "$V"; then
   rm -rf "$tmp"
 fi
 
-mkdir -p "$CONF" "$HOME/Library/Logs"
+mkdir -p "$CONF" "$HOME/Library/Logs" "$(dirname "$PLIST")"
 cp agents/agent-mac.yaml "$CONF/agent.yaml"
-( umask 077; grep '^OTLP_TOKEN=' .env | cut -d= -f2- | tr -d '\n' > "$CONF/token" )
+# Same value Compose reads: strip surrounding quotes, no trailing newline.
+( umask 077; grep '^OTLP_TOKEN=' .env | cut -d= -f2- | sed -E 's/^"(.*)"$/\1/; s/^'"'"'(.*)'"'"'$/\1/' | tr -d '\n' > "$CONF/token" )
 
 cat > "$PLIST" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -44,5 +45,7 @@ PLIST
 
 "$BIN" validate --config="$CONF/agent.yaml"
 launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
+# bootout returns before the old instance is gone; bootstrap fails until it is.
+for _ in $(seq 1 20); do launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1 || break; sleep 0.5; done
 launchctl bootstrap "gui/$(id -u)" "$PLIST"
 echo "installed $LABEL"
