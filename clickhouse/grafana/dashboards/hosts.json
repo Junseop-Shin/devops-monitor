@@ -106,11 +106,12 @@
             "uid": "hostmon-ch"
           },
           "editorType": "sql",
-          "rawSql": "SELECT $__timeInterval(TimeUnix) AS time, ResourceAttributes['host.name'] AS host, 100 * avg(Value) AS value\nFROM hostmon.otel_metrics_gauge\nWHERE MetricName = 'system.memory.utilization' AND Attributes['state'] = 'used' AND $__timeFilter(TimeUnix)\nGROUP BY time, host ORDER BY time",
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS time, ResourceAttributes['host.name'] AS host, 100 * avg(Value) AS value\nFROM hostmon.otel_metrics_gauge\nWHERE $__timeFilter(TimeUnix)\n  AND ((MetricName = 'system.memory.utilization' AND Attributes['state'] = 'used' AND ResourceAttributes['host.name'] != 'mac-mini')\n    OR MetricName = 'macos.memory.utilization')\nGROUP BY time, host ORDER BY time",
           "format": 0,
           "queryType": "timeseries"
         }
-      ]
+      ],
+      "description": "맥은 macOS 메모리 압력 기준(파일 캐시 제외, agents/mac-memory.sh), Windows는 host_metrics 사용률"
     },
     {
       "id": 3,
@@ -221,7 +222,7 @@
       "gridPos": {
         "x": 0,
         "y": 16,
-        "w": 24,
+        "w": 16,
         "h": 8
       },
       "fieldConfig": {
@@ -336,6 +337,55 @@
           },
           "editorType": "sql",
           "rawSql": "SELECT $__timeInterval(TimeUnix) AS time, Attributes['http.url'] AS url, avg(Value) AS value\nFROM hostmon.otel_metrics_gauge\nWHERE MetricName = 'httpcheck.duration' AND $__timeFilter(TimeUnix)\nGROUP BY time, url ORDER BY time",
+          "format": 0,
+          "queryType": "timeseries"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "맥 스왑 사용량",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "hostmon-ch"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 16,
+        "w": 8,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "hostmon-ch"
+          },
+          "editorType": "sql",
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS time, max(Value) AS swap\nFROM hostmon.otel_metrics_gauge\nWHERE MetricName = 'macos.swap.usage' AND $__timeFilter(TimeUnix)\nGROUP BY time ORDER BY time",
           "format": 0,
           "queryType": "timeseries"
         }

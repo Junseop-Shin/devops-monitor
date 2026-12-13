@@ -49,3 +49,26 @@ launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
 for _ in $(seq 1 20); do launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1 || break; sleep 0.5; done
 launchctl bootstrap "gui/$(id -u)" "$PLIST"
 echo "installed $LABEL"
+
+# macOS memory pressure and swap, which host_metrics cannot read (agents/mac-memory.sh).
+MLABEL=com.nuclearbomb6518.hostmon-mac-memory
+MPLIST="$HOME/Library/LaunchAgents/$MLABEL.plist"
+cp agents/mac-memory.sh "$CONF/mac-memory.sh"
+cat > "$MPLIST" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>$MLABEL</string>
+  <key>ProgramArguments</key>
+  <array><string>$CONF/mac-memory.sh</string></array>
+  <key>StartInterval</key><integer>60</integer>
+  <key>RunAtLoad</key><true/>
+  <key>StandardErrorPath</key><string>$HOME/Library/Logs/hostmon-mac-memory.log</string>
+</dict>
+</plist>
+PLIST
+launchctl bootout "gui/$(id -u)/$MLABEL" 2>/dev/null || true
+for _ in $(seq 1 20); do launchctl print "gui/$(id -u)/$MLABEL" >/dev/null 2>&1 || break; sleep 0.5; done
+launchctl bootstrap "gui/$(id -u)" "$MPLIST"
+echo "installed $MLABEL"
