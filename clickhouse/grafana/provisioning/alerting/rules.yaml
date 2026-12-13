@@ -1,0 +1,173 @@
+# Five alerts, all to Slack. Each query returns one row per host or url; string columns become labels.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: hostmon
+    folder: Hostmon
+    interval: 1m
+    rules:
+      - uid: hostmon-host-down
+        title: 호스트 끊김
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          service: hostmon
+        annotations:
+          summary: "{{ $labels.host }}에서 5분 넘게 지표가 들어오지 않습니다"
+        data:
+          - refId: A
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: hostmon-ch
+            model:
+              refId: A
+              editorType: sql
+              format: 1
+              queryType: table
+              rawSql: |
+                SELECT h.host AS host, dateDiff('second', ifNull(m.last, now() - INTERVAL 1 DAY), now()) AS seconds_silent
+                FROM (SELECT arrayJoin(['mac-mini', 'windows']) AS host) AS h
+                LEFT JOIN (
+                  SELECT ResourceAttributes['host.name'] AS host, max(TimeUnix) AS last
+                  FROM hostmon.otel_metrics_gauge WHERE MetricName = 'system.cpu.utilization' AND TimeUnix > now() - INTERVAL 1 DAY
+                  GROUP BY host
+                ) AS m ON h.host = m.host
+                SETTINGS join_use_nulls = 1
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [300] } }]
+      - uid: hostmon-cpu-high
+        title: CPU 과부하
+        condition: C
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          service: hostmon
+        annotations:
+          summary: "{{ $labels.host }} CPU가 10분 넘게 90%를 넘습니다 ({{ printf \"%.0f\" $values.A.Value }}%)"
+        data:
+          - refId: A
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: hostmon-ch
+            model:
+              refId: A
+              editorType: sql
+              format: 1
+              queryType: table
+              rawSql: |
+                SELECT ResourceAttributes['host.name'] AS host, 100 * (1 - avg(Value)) AS cpu_percent
+                FROM hostmon.otel_metrics_gauge
+                WHERE MetricName = 'system.cpu.utilization' AND Attributes['state'] = 'idle' AND TimeUnix > now() - INTERVAL 5 MINUTE
+                GROUP BY host
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [90] } }]
+      - uid: hostmon-memory-high
+        title: 메모리 부족
+        condition: C
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          service: hostmon
+        annotations:
+          summary: "{{ $labels.host }} 메모리가 10분 넘게 90%를 넘습니다 ({{ printf \"%.0f\" $values.A.Value }}%)"
+        data:
+          - refId: A
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: hostmon-ch
+            model:
+              refId: A
+              editorType: sql
+              format: 1
+              queryType: table
+              rawSql: |
+                SELECT ResourceAttributes['host.name'] AS host, 100 * avg(Value) AS memory_percent
+                FROM hostmon.otel_metrics_gauge
+                WHERE MetricName = 'system.memory.utilization' AND Attributes['state'] = 'used' AND TimeUnix > now() - INTERVAL 5 MINUTE
+                GROUP BY host
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [90] } }]
+      - uid: hostmon-disk-high
+        title: 디스크 부족
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          service: hostmon
+        annotations:
+          summary: "{{ $labels.host }} 디스크 사용률이 85%를 넘었습니다 ({{ printf \"%.0f\" $values.A.Value }}%)"
+        data:
+          - refId: A
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: hostmon-ch
+            model:
+              refId: A
+              editorType: sql
+              format: 1
+              queryType: table
+              rawSql: |
+                SELECT ResourceAttributes['host.name'] AS host, 100 * argMax(Value, TimeUnix) AS disk_percent
+                FROM hostmon.otel_metrics_gauge
+                WHERE MetricName = 'system.filesystem.utilization' AND TimeUnix > now() - INTERVAL 10 MINUTE
+                GROUP BY host
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [85] } }]
+      - uid: hostmon-site-down
+        title: 사이트 다운
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          service: hostmon
+        annotations:
+          summary: "{{ $labels.url }} 가 3분 동안 응답하지 않거나 5xx를 돌려줍니다"
+        data:
+          - refId: A
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: hostmon-ch
+            model:
+              refId: A
+              editorType: sql
+              format: 1
+              queryType: table
+              rawSql: |
+                SELECT u.url AS url, countIf(s.Value = 1 AND s.Attributes['http.status_class'] IN ('2xx', '3xx', '4xx')) AS answered
+                FROM (
+                  SELECT DISTINCT Attributes['http.url'] AS url FROM hostmon.otel_metrics_sum
+                  WHERE MetricName = 'httpcheck.status' AND TimeUnix > now() - INTERVAL 1 DAY
+                ) AS u
+                LEFT JOIN (
+                  SELECT Attributes, Value FROM hostmon.otel_metrics_sum
+                  WHERE MetricName = 'httpcheck.status' AND TimeUnix > now() - INTERVAL 3 MINUTE
+                ) AS s ON s.Attributes['http.url'] = u.url
+                GROUP BY url
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: lt, params: [1] } }]

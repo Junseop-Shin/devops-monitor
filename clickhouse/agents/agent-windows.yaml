@@ -1,0 +1,49 @@
+# Windows agent: runs natively as the service hostmon-agent (see install-windows.ps1).
+receivers:
+  host_metrics:
+    collection_interval: 30s
+    scrapers:
+      cpu:
+        metrics:
+          system.cpu.utilization: { enabled: true }
+      memory:
+        metrics:
+          system.memory.utilization: { enabled: true }
+      load: {}
+      filesystem:
+        include_mount_points:
+          match_type: strict
+          mount_points: ["C:"]
+        metrics:
+          system.filesystem.utilization: { enabled: true }
+      disk: {}
+      network: {}
+
+  docker_stats:
+    endpoint: npipe:////./pipe/docker_engine
+    collection_interval: 30s
+
+processors:
+  resource:
+    attributes:
+      - key: host.name
+        value: windows
+        action: upsert
+  batch:
+    timeout: 10s
+
+exporters:
+  otlp_http:
+    endpoint: https://otel.nuclearbomb6518.com
+    headers:
+      Authorization: Bearer ${file:C:/hostmon/token}
+
+service:
+  telemetry:
+    logs:
+      level: warn
+  pipelines:
+    metrics:
+      receivers: [host_metrics, docker_stats]
+      processors: [resource, batch]
+      exporters: [otlp_http]

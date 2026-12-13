@@ -1,0 +1,61 @@
+# Mac mini agent: runs natively (a container would measure Docker Desktop's VM, not the Mac).
+# Installed by install-mac.sh as the LaunchAgent com.nuclearbomb6518.hostmon-agent.
+receivers:
+  host_metrics:
+    collection_interval: 30s
+    scrapers:
+      cpu:
+        metrics:
+          system.cpu.utilization: { enabled: true }
+      memory:
+        metrics:
+          system.memory.utilization: { enabled: true }
+      load: {}
+      filesystem:
+        include_mount_points:
+          match_type: strict
+          mount_points: ["/System/Volumes/Data"]
+        metrics:
+          system.filesystem.utilization: { enabled: true }
+      disk: {}
+      network: {}
+
+  docker_stats:
+    endpoint: unix:///var/run/docker.sock
+    collection_interval: 30s
+
+  # The public sites, from outside their host (what blackbox-exporter used to do).
+  http_check:
+    collection_interval: 60s
+    targets:
+      - endpoint: https://profile.nuclearbomb6518.com/
+        method: GET
+      - endpoint: https://seobi.nuclearbomb6518.com/
+        method: GET
+      - endpoint: https://techfeed-api.nuclearbomb6518.com/
+        method: GET
+
+processors:
+  resource:
+    attributes:
+      - key: host.name
+        value: mac-mini
+        action: upsert
+  batch:
+    timeout: 10s
+
+exporters:
+  otlp_http:
+    endpoint: http://127.0.0.1:4319
+    headers:
+      Authorization: Bearer ${file:${env:HOME}/.config/hostmon/token}
+
+service:
+  telemetry:
+    logs:
+      level: warn
+  pipelines:
+    metrics:
+      receivers: [host_metrics, docker_stats, http_check]
+      processors: [resource, batch]
+      exporters: [otlp_http]

@@ -1,0 +1,10 @@
+<!-- Keep this instance small: it holds two hosts' metrics for 15 days. -->
+<clickhouse>
+    <max_server_memory_usage>1073741824</max_server_memory_usage>
+    <mark_cache_size>134217728</mark_cache_size>
+    <trace_log remove="1"/>
+    <metric_log remove="1"/>
+    <asynchronous_metric_log remove="1"/>
+    <query_thread_log remove="1"/>
+    <latency_log remove="1"/>
+</clickhouse>

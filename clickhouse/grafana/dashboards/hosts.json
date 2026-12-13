@@ -1,0 +1,345 @@
+{
+  "uid": "hostmon-hosts",
+  "title": "호스트 개요",
+  "schemaVersion": 41,
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "timezone": "browser",
+  "tags": [
+    "hostmon"
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "CPU 사용률",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "hostmon-ch"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          },
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "hostmon-ch"
+          },
+          "editorType": "sql",
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS time, ResourceAttributes['host.name'] AS host, 100 * (1 - avg(Value)) AS value\nFROM hostmon.otel_metrics_gauge\nWHERE MetricName = 'system.cpu.utilization' AND Attributes['state'] = 'idle' AND $__timeFilter(TimeUnix)\nGROUP BY time, host ORDER BY time",
+          "format": 0,
+          "queryType": "timeseries"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "메모리 사용률",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "hostmon-ch"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          },
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "hostmon-ch"
+          },
+          "editorType": "sql",
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS time, ResourceAttributes['host.name'] AS host, 100 * avg(Value) AS value\nFROM hostmon.otel_metrics_gauge\nWHERE MetricName = 'system.memory.utilization' AND Attributes['state'] = 'used' AND $__timeFilter(TimeUnix)\nGROUP BY time, host ORDER BY time",
+          "format": 0,
+          "queryType": "timeseries"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "디스크 사용률",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "hostmon-ch"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          },
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "hostmon-ch"
+          },
+          "editorType": "sql",
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS time, ResourceAttributes['host.name'] AS host, 100 * max(Value) AS value\nFROM hostmon.otel_metrics_gauge\nWHERE MetricName = 'system.filesystem.utilization'  AND $__timeFilter(TimeUnix)\nGROUP BY time, host ORDER BY time",
+          "format": 0,
+          "queryType": "timeseries"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Load 1분",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "hostmon-ch"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "hostmon-ch"
+          },
+          "editorType": "sql",
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS time, ResourceAttributes['host.name'] AS host, avg(Value) AS value\nFROM hostmon.otel_metrics_gauge\nWHERE MetricName = 'system.cpu.load_average.1m'  AND $__timeFilter(TimeUnix)\nGROUP BY time, host ORDER BY time",
+          "format": 0,
+          "queryType": "timeseries"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "네트워크",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "hostmon-ch"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "hostmon-ch"
+          },
+          "editorType": "sql",
+          "rawSql": "SELECT time, concat(host, ' ', direction) AS series, sum(rate) AS value\nFROM (\n  SELECT $__timeInterval(ts) AS time, host, direction, device, avg(delta / dt) AS rate\n  FROM (\n    SELECT TimeUnix AS ts, host, direction, device,\n           Value - lagInFrame(Value) OVER w AS delta,\n           dateDiff('millisecond', lagInFrame(TimeUnix) OVER w, TimeUnix) / 1000 AS dt,\n           row_number() OVER w AS rn\n    FROM (\n      SELECT TimeUnix, ResourceAttributes['host.name'] AS host,\n             Attributes['direction'] AS direction, Attributes['device'] AS device, Value\n      FROM hostmon.otel_metrics_sum\n      WHERE MetricName = 'system.network.io' AND $__timeFilter(TimeUnix)\n    )\n    WINDOW w AS (PARTITION BY host, direction, device ORDER BY TimeUnix ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)\n  )\n  WHERE rn > 1 AND dt > 0 AND delta >= 0\n  GROUP BY time, host, direction, device\n)\nGROUP BY time, series ORDER BY time",
+          "format": 0,
+          "queryType": "timeseries"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "table",
+      "title": "사이트 응답 (최근 확인)",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "hostmon-ch"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 10,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "hostmon-ch"
+          },
+          "editorType": "sql",
+          "rawSql": "SELECT Attributes['http.url'] AS url,\n       argMaxIf(Attributes['http.status_code'], TimeUnix, Value = 1) AS status,\n       max(TimeUnix) AS checked_at\nFROM hostmon.otel_metrics_sum\nWHERE MetricName = 'httpcheck.status' AND TimeUnix > now() - INTERVAL 10 MINUTE\nGROUP BY url ORDER BY url",
+          "format": 1,
+          "queryType": "table"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "사이트 응답 시간",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "hostmon-ch"
+      },
+      "gridPos": {
+        "x": 10,
+        "y": 24,
+        "w": 14,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "hostmon-ch"
+          },
+          "editorType": "sql",
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS time, Attributes['http.url'] AS url, avg(Value) AS value\nFROM hostmon.otel_metrics_gauge\nWHERE MetricName = 'httpcheck.duration' AND $__timeFilter(TimeUnix)\nGROUP BY time, url ORDER BY time",
+          "format": 0,
+          "queryType": "timeseries"
+        }
+      ]
+    }
+  ]
+}

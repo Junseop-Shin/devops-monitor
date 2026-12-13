@@ -1,0 +1,203 @@
+{
+  "uid": "hostmon-containers",
+  "title": "컨테이너",
+  "schemaVersion": 41,
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "timezone": "browser",
+  "tags": [
+    "hostmon"
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "컨테이너 CPU (코어 1개 = 100%)",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "hostmon-ch"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "hostmon-ch"
+          },
+          "editorType": "sql",
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS time,\n       concat(ResourceAttributes['host.name'], '/', ResourceAttributes['container.name']) AS container,\n       avg(Value) AS value\nFROM hostmon.otel_metrics_gauge\nWHERE MetricName = 'container.cpu.utilization' AND ResourceAttributes['host.name'] IN (${host:singlequote}) AND $__timeFilter(TimeUnix)\nGROUP BY time, container ORDER BY time",
+          "format": 0,
+          "queryType": "timeseries"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "컨테이너 메모리",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "hostmon-ch"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 24,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "hostmon-ch"
+          },
+          "editorType": "sql",
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS time,\n       concat(ResourceAttributes['host.name'], '/', ResourceAttributes['container.name']) AS container,\n       max(Value) AS value\nFROM hostmon.otel_metrics_sum\nWHERE MetricName = 'container.memory.usage.total' AND ResourceAttributes['host.name'] IN (${host:singlequote}) AND $__timeFilter(TimeUnix)\nGROUP BY time, container ORDER BY time",
+          "format": 0,
+          "queryType": "timeseries"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "지금 CPU (최근 5분 평균)",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "hostmon-ch"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 12,
+        "h": 10
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "hostmon-ch"
+          },
+          "editorType": "sql",
+          "rawSql": "SELECT ResourceAttributes['host.name'] AS host, ResourceAttributes['container.name'] AS container,\n       round(avgIf(Value, MetricName = 'container.cpu.utilization'), 2) AS cpu_percent\nFROM hostmon.otel_metrics_gauge\nWHERE MetricName = 'container.cpu.utilization' AND TimeUnix > now() - INTERVAL 5 MINUTE\n  AND ResourceAttributes['host.name'] IN (${host:singlequote})\nGROUP BY host, container ORDER BY cpu_percent DESC",
+          "format": 1,
+          "queryType": "table"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "table",
+      "title": "지금 메모리",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "hostmon-ch"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 18,
+        "w": 12,
+        "h": 10
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "hostmon-ch"
+          },
+          "editorType": "sql",
+          "rawSql": "SELECT ResourceAttributes['host.name'] AS host, ResourceAttributes['container.name'] AS container,\n       round(argMax(Value, TimeUnix) / 1048576) AS memory_mb\nFROM hostmon.otel_metrics_sum\nWHERE MetricName = 'container.memory.usage.total' AND TimeUnix > now() - INTERVAL 5 MINUTE\n  AND ResourceAttributes['host.name'] IN (${host:singlequote})\nGROUP BY host, container ORDER BY memory_mb DESC",
+          "format": 1,
+          "queryType": "table"
+        }
+      ]
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "host",
+        "label": "호스트",
+        "type": "custom",
+        "query": "mac-mini,windows",
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "includeAll": true,
+        "multi": true,
+        "options": []
+      }
+    ]
+  }
+}
