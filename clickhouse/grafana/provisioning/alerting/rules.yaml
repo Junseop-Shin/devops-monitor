@@ -94,7 +94,9 @@ groups:
               rawSql: |
                 SELECT ResourceAttributes['host.name'] AS host, 100 * avg(Value) AS memory_percent
                 FROM hostmon.otel_metrics_gauge
-                WHERE MetricName = 'system.memory.utilization' AND Attributes['state'] = 'used' AND TimeUnix > now() - INTERVAL 5 MINUTE
+                WHERE TimeUnix > now() - INTERVAL 5 MINUTE
+                  AND ((MetricName = 'system.memory.utilization' AND Attributes['state'] = 'used' AND ResourceAttributes['host.name'] != 'mac-mini')
+                    OR MetricName = 'macos.memory.utilization')
                 GROUP BY host
           - refId: C
             datasourceUid: __expr__
