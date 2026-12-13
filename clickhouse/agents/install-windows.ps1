@@ -26,5 +26,9 @@ if (-not (Get-Service hostmon-agent -ErrorAction SilentlyContinue)) {
   New-Service -Name hostmon-agent -DisplayName 'hostmon agent (OpenTelemetry Collector)' `
     -BinaryPathName "`"$Exe`" --config=`"$Dir\agent.yaml`"" -StartupType Automatic | Out-Null
 }
+# docker_stats fails the whole collector until Docker Desktop is up (after a reboot it waits for logon): retry every minute.
+sc.exe failure hostmon-agent reset= 0 actions= restart/60000/restart/60000/restart/60000 | Out-Null
+# The collector exits with an error rather than crashing; count that as a failure too.
+sc.exe failureflag hostmon-agent 1 | Out-Null
 Restart-Service hostmon-agent
 Get-Service hostmon-agent
