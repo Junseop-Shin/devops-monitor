@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Installs the Mac agent as a LaunchAgent. Needs clickhouse/.env (for OTLP_TOKEN).
+# Usage: agents/install-mac.sh  (run from clickhouse/)
+set -euo pipefail
+V=0.166.0
+BIN="$HOME/.local/bin/otelcol-contrib"
+CONF="$HOME/.config/hostmon"
+LABEL=com.nuclearbomb6518.hostmon-agent
+PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
+
+if ! "$BIN" --version 2>/dev/null | grep -q "$V"; then
+  tmp=$(mktemp -d)
+  f=otelcol-contrib_${V}_darwin_arm64.tar.gz
+  base=https://github.com/open-telemetry/opentelemetry-collector-releases/releases/download/v$V
+  curl -sSfL "$base/$f" -o "$tmp/$f"
+  curl -sSfL "$base/$f.sha256" -o "$tmp/$f.sha256"
+  (cd "$tmp" && echo "$(awk '{print $1}' "$f.sha256")  $f" | shasum -a 256 -c -)
+  mkdir -p "$(dirname "$BIN")"
+  tar xzf "$tmp/$f" -C "$(dirname "$BIN")" otelcol-contrib
+  rm -rf "$tmp"
+fi
+
+mkdir -p "$CONF" "$HOME/Library/Logs"
+cp agents/agent-mac.yaml "$CONF/agent.yaml"
+( umask 077; grep '^OTLP_TOKEN=' .env | cut -d= -f2- | tr -d '\n' > "$CONF/token" )
+
+cat > "$PLIST" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>$LABEL</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>$BIN</string>
+    <string>--config=$CONF/agent.yaml</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardErrorPath</key><string>$HOME/Library/Logs/hostmon-agent.log</string>
+</dict>
+</plist>
+PLIST
+
+"$BIN" validate --config="$CONF/agent.yaml"
+launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
+launchctl bootstrap "gui/$(id -u)" "$PLIST"
+echo "installed $LABEL"

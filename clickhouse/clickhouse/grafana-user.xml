@@ -1,0 +1,16 @@
+<!-- Read-only account for Grafana; its password comes from GRAFANA_CH_PASSWORD. -->
+<clickhouse>
+    <users>
+        <grafana>
+            <password from_env="GRAFANA_CH_PASSWORD"/>
+            <networks>
+                <ip>::/0</ip>
+            </networks>
+            <profile>default</profile>
+            <quota>default</quota>
+            <grants>
+                <query>GRANT SELECT ON hostmon.*</query>
+            </grants>
+        </grafana>
+    </users>
+</clickhouse>

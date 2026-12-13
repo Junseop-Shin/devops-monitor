@@ -1,0 +1,66 @@
+# Host and container metrics in ClickHouse, Grafana on top. Replaces the Prometheus stack.
+#   cd clickhouse && docker compose --env-file ../.env --env-file .env up -d
+# ../.env holds GRAFANA_PASSWORD and SLACK_WEBHOOK_URL (shared with the old stack);
+# .env holds CLICKHOUSE_PASSWORD, GRAFANA_CH_PASSWORD and OTLP_TOKEN.
+name: hostmon
+
+services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.8.58
+    restart: unless-stopped
+    environment:
+      CLICKHOUSE_DB: hostmon
+      CLICKHOUSE_USER: hostmon
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?set CLICKHOUSE_PASSWORD}
+      GRAFANA_CH_PASSWORD: ${GRAFANA_CH_PASSWORD:?set GRAFANA_CH_PASSWORD}
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+      - ./clickhouse/grafana-user.xml:/etc/clickhouse-server/users.d/grafana.xml:ro
+      - ./clickhouse/small.xml:/etc/clickhouse-server/config.d/small.xml:ro
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8123/ping"]
+      interval: 5s
+      retries: 30
+
+  # The only writer to ClickHouse. The agents on both hosts send OTLP here with a bearer token;
+  # the Windows agent comes in through the tunnel hostname otel.nuclearbomb6518.com.
+  gateway:
+    image: otel/opentelemetry-collector-contrib:0.166.0
+    restart: unless-stopped
+    command: ["--config=/etc/otel/gateway.yaml"]
+    environment:
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?set CLICKHOUSE_PASSWORD}
+      OTLP_TOKEN: ${OTLP_TOKEN:?set OTLP_TOKEN}
+    volumes:
+      - ./gateway.yaml:/etc/otel/gateway.yaml:ro
+    ports:
+      - "127.0.0.1:4319:4318"
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+
+  grafana:
+    image: grafana/grafana:13.3.3
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?set GRAFANA_PASSWORD in ../.env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_ROOT_URL: https://monitoring.nuclearbomb6518.com
+      GF_PLUGINS_PREINSTALL: grafana-clickhouse-datasource
+      GRAFANA_CH_PASSWORD: ${GRAFANA_CH_PASSWORD:?set GRAFANA_CH_PASSWORD}
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:?set SLACK_WEBHOOK_URL in ../.env}
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+
+volumes:
+  clickhouse_data:
+  grafana_data:

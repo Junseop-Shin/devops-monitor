@@ -1,0 +1,42 @@
+extensions:
+  bearertokenauth:
+    token: ${env:OTLP_TOKEN}
+
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318 # published on 127.0.0.1 only; the tunnel is the way in
+        auth:
+          authenticator: bearertokenauth
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 200
+    spike_limit_mib: 50
+  batch:
+    timeout: 10s
+
+exporters:
+  clickhouse:
+    endpoint: tcp://clickhouse:9000
+    database: hostmon
+    username: hostmon
+    password: ${env:CLICKHOUSE_PASSWORD}
+    create_schema: true
+    ttl: 360h
+    timeout: 10s
+    sending_queue:
+      queue_size: 5000
+
+service:
+  extensions: [bearertokenauth]
+  telemetry:
+    logs:
+      level: warn
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [clickhouse]
