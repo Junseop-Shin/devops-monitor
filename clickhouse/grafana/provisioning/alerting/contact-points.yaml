@@ -4,11 +4,19 @@ contactPoints:
     name: slack
     receivers:
       - uid: hostmon-slack
-        type: slack
+        # Not type slack: that one puts everything in an attachment and leaves the message text empty.
+        # data.ToJSON does the escaping, so quotes and newlines in a summary stay valid JSON.
+        type: webhook
         settings:
           url: $SLACK_WEBHOOK_URL
-          title: '{{ if eq .Status "firing" }}[장애]{{ else }}[복구]{{ end }} {{ .CommonLabels.alertname }}'
-          text: '{{ range .Alerts }}{{ .Annotations.summary }}{{ "\n" }}{{ end }}'
+          httpMethod: POST
+          payload:
+            template: |-
+              {{ coll.Dict "text" (tmpl.Inline `
+              {{- if eq .Status "firing" }}[장애]{{ else }}[복구]{{ end }} {{ .CommonLabels.alertname }}
+              {{- range .Alerts }}
+              {{ .Annotations.summary }} <{{ .GeneratorURL }}|규칙 보기>
+              {{- end }}` .) | data.ToJSON }}
 
 policies:
   - orgId: 1
